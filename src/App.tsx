@@ -10,8 +10,9 @@ import { SuggestVideoView } from './components/SuggestVideoView';
 import { ApprovalQueueView } from './components/ApprovalQueueView';
 import { StaffProgressView } from './components/StaffProgressView';
 import { ClassroomManagerView } from './components/ClassroomManagerView';
+import { ProposalInfographic } from './components/ProposalInfographic';
 
-type ActiveTab = 'player' | 'suggest' | 'progress' | 'queue' | 'classrooms';
+type ActiveTab = 'player' | 'suggest' | 'progress' | 'queue' | 'classrooms' | 'infographic';
 
 export default function App() {
   const [savedUser, setSavedUser] = useState<UserProfile | null>(() => getSavedUserProfile());
@@ -118,7 +119,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="w-full bg-white border-b border-slate-200">
+      <header className="print:hidden w-full bg-white border-b border-slate-200">
         <div className="mx-auto max-w-7xl px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -188,7 +189,7 @@ export default function App() {
       </header>
 
       {/* Workspace Context Bar */}
-      <div className="border-b border-slate-200/70 bg-white/60">
+      <div className="print:hidden border-b border-slate-200/70 bg-white/60">
         <div className="mx-auto max-w-7xl px-4 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex flex-wrap items-center gap-2 text-slate-600">
             <span className="font-semibold text-slate-900">{workspace.user.name}</span>
@@ -231,6 +232,18 @@ export default function App() {
                 ))}
               </select>
             )}
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('infographic')}
+              className={`text-xs font-medium underline underline-offset-4 whitespace-nowrap cursor-pointer ${
+                activeTab === 'infographic'
+                  ? 'text-indigo-700 font-semibold'
+                  : 'text-indigo-600 hover:text-indigo-700'
+              }`}
+            >
+              Proposal Infographic
+            </button>
 
             <button
               type="button"
@@ -318,6 +331,10 @@ export default function App() {
             onSelectClassroom={handleSwitchClassroom}
             onRefreshWorkspace={handleRefreshWorkspace}
           />
+        )}
+
+        {activeTab === 'infographic' && (
+          <ProposalInfographic onClose={() => setActiveTab('player')} />
         )}
       </main>
     </div>

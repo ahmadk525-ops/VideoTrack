@@ -16,6 +16,7 @@ import {
   previewFreeWorkspace,
 } from '../lib/api';
 import { HeroTrainingIllustration } from './Illustrations';
+import { ProposalInfographic } from './ProposalInfographic';
 
 interface LoginGateProps {
   initialUser: UserProfile | null;
@@ -46,6 +47,7 @@ export function LoginGate({
   const [workspaceName, setWorkspaceName] = useState('VIDEOTRACK Free Workspace');
 
   const [showBridgePanel, setShowBridgePanel] = useState(false);
+  const [showInfographic, setShowInfographic] = useState(false);
   const [bridgeInput, setBridgeInput] = useState('');
   const [isSyncingBridge, setIsSyncingBridge] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
@@ -139,7 +141,7 @@ export function LoginGate({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <header className="w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-xs">
+      <header className={`${showInfographic ? 'print:hidden' : ''} w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-xs`}>
         <div className="mx-auto max-w-7xl px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
           <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             VIDEOTRACK
@@ -149,7 +151,13 @@ export function LoginGate({
             <span aria-hidden="true">·</span>
             <span className="whitespace-nowrap shrink-0">3x Watch Credits</span>
             <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap shrink-0">160h Target Ledger</span>
+            <button
+              type="button"
+              onClick={() => setShowInfographic(true)}
+              className="text-indigo-600 font-medium hover:text-indigo-700 underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Proposal Infographic
+            </button>
           </div>
           <button
             type="button"
@@ -161,7 +169,7 @@ export function LoginGate({
         </div>
       </header>
 
-      <main className="flex-1 flex items-center py-10 px-4 sm:px-8">
+      <main className={`${showInfographic ? 'print:hidden' : ''} flex-1 flex items-center py-10 px-4 sm:px-8`}>
         <div className="mx-auto w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           {/* Left Panel: Free Login & Classroom Gate */}
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 flex flex-col justify-between">
@@ -391,7 +399,14 @@ export function LoginGate({
                     : 'Free Browser Storage + CSV Export'}
                 </strong>
               </span>
-              <span>$0 Hosting · No Cloud Billing Required</span>
+              <button
+                type="button"
+                onClick={() => setShowInfographic(true)}
+                className="md:hidden font-medium text-indigo-600 hover:text-indigo-700 underline underline-offset-4 cursor-pointer"
+              >
+                Proposal Infographic
+              </button>
+              <span className="hidden sm:inline">$0 Hosting · No Cloud Billing Required</span>
             </div>
           </div>
 
@@ -422,6 +437,16 @@ export function LoginGate({
           </div>
         </div>
       </main>
+
+      {showInfographic && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 backdrop-blur-xs p-4 sm:p-8 print:static print:bg-white print:p-0"
+          role="dialog"
+          aria-modal="true"
+        >
+          <ProposalInfographic onClose={() => setShowInfographic(false)} />
+        </div>
+      )}
     </div>
   );
 }
