@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Check, ExternalLink, X } from 'lucide-react';
+import { Check, ExternalLink, Sparkles, X } from 'lucide-react';
 import type { ClassroomRecord, SuggestionStatus, VideoSuggestion } from '../types';
-import { reviewVideoSuggestion } from '../lib/api';
+import { reviewVideoSuggestion, seedExampleVideo } from '../lib/api';
 import { formatDurationHMS } from '../utils/time';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EmptyStateIllustration } from './Illustrations';
 import { YouTubeThumbnail } from './YouTubeThumbnail';
 
 interface ApprovalQueueViewProps {
-  reviewerEmail: string;
+  spreadsheetId: string;
   activeClassroomId: string;
   classrooms: ClassroomRecord[];
   suggestions: VideoSuggestion[];
@@ -16,7 +16,7 @@ interface ApprovalQueueViewProps {
 }
 
 export function ApprovalQueueView({
-  reviewerEmail,
+  spreadsheetId,
   activeClassroomId,
   classrooms,
   suggestions,
@@ -29,6 +29,7 @@ export function ApprovalQueueView({
     decision: 'Approved' | 'Rejected';
   } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -52,14 +53,43 @@ export function ApprovalQueueView({
     };
   }, [suggestions, classroomFilter]);
 
+  const targetClassroomForSeed =
+    classroomFilter !== 'ALL'
+      ? classroomFilter
+      : activeClassroomId || classrooms[0]?.classroomId || '';
+
+  const hasExampleInTarget = Boolean(
+    targetClassroomForSeed &&
+      suggestions.some(
+        (s) => s.classroomId === targetClassroomForSeed && s.videoId === 'SNHUPIaaOk0'
+      )
+  );
+
+  const handleSeedExample = async () => {
+    if (!targetClassroomForSeed) return;
+    setIsSeeding(true);
+    setErrorMsg(null);
+    try {
+      await seedExampleVideo({
+        spreadsheetId,
+        classroomId: targetClassroomForSeed,
+      });
+      await onRefreshWorkspace();
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not add Staff AI example video.');
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
   const handleConfirmReview = async () => {
     if (!pendingAction) return;
     setIsBusy(true);
     setErrorMsg(null);
     try {
       await reviewVideoSuggestion({
+        spreadsheetId,
         requestId: pendingAction.suggestion.requestId,
-        reviewedBy: reviewerEmail,
         decision: pendingAction.decision,
       });
       setPendingAction(null);
@@ -91,19 +121,33 @@ export function ApprovalQueueView({
           ))}
         </div>
 
-        <select
-          value={classroomFilter}
-          onChange={(e) => setClassroomFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-indigo-600 focus:outline-none"
-          aria-label="Filter queue by Classroom ID"
-        >
-          <option value="ALL">All Classrooms</option>
-          {classrooms.map((c) => (
-            <option key={c.classroomId} value={c.classroomId}>
-              {c.classroomId} · {c.classroomName}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {targetClassroomForSeed && !hasExampleInTarget && (
+            <button
+              type="button"
+              onClick={handleSeedExample}
+              disabled={isSeeding}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{isSeeding ? 'Adding Example...' : 'Add Staff AI Example Video'}</span>
+            </button>
+          )}
+
+          <select
+            value={classroomFilter}
+            onChange={(e) => setClassroomFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-indigo-600 focus:outline-none"
+            aria-label="Filter queue by Classroom ID"
+          >
+            <option value="ALL">All Classrooms</option>
+            {classrooms.map((c) => (
+              <option key={c.classroomId} value={c.classroomId}>
+                {c.classroomId} · {c.classroomName}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {errorMsg && (

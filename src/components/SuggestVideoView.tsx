@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Link2, Loader2, Send } from 'lucide-react';
+import { CheckCircle2, Clock, Link2, Loader2, Send, Sparkles } from 'lucide-react';
 import {
   AI_CATEGORIES,
   CREDIT_MULTIPLIER,
+  EXAMPLE_VIDEO_URL,
   type AICategory,
   type ClassroomRecord,
-  type UserProfile,
+  type GoogleUserProfile,
   type UserRole,
   type VideoSuggestion,
 } from '../types';
@@ -19,7 +20,8 @@ import { loadYouTubeIframeApi } from './TrainingPlayerView';
 import { YouTubeThumbnail } from './YouTubeThumbnail';
 
 interface SuggestVideoViewProps {
-  user: UserProfile;
+  spreadsheetId: string;
+  user: GoogleUserProfile;
   role: UserRole;
   activeClassroomId: string;
   classrooms: ClassroomRecord[];
@@ -28,6 +30,7 @@ interface SuggestVideoViewProps {
 }
 
 export function SuggestVideoView({
+  spreadsheetId,
   user,
   role,
   activeClassroomId,
@@ -81,12 +84,11 @@ export function SuggestVideoView({
         if (meta.durationSeconds && meta.durationSeconds > 0) {
           setDurationSeconds(meta.durationSeconds);
           setDurationInput(formatDurationHMS(meta.durationSeconds));
-          setDetectionSource('Auto-detected via Google Apps Script');
+          setDetectionSource('Auto-detected via server metadata');
           setIsDetecting(false);
           return;
         }
 
-        // Free client-side YouTube IFrame Player API detection (no API key required)
         await loadYouTubeIframeApi();
         if (cancelled || !window.YT?.Player || !hiddenProbeRef.current) {
           setDetectionSource('Enter duration manually (e.g., 12m 30s)');
@@ -111,7 +113,7 @@ export function SuggestVideoView({
               if (dur > 0) {
                 setDurationSeconds(dur);
                 setDurationInput(formatDurationHMS(dur));
-                setDetectionSource('Auto-detected via free YouTube Player API');
+                setDetectionSource('Auto-detected via YouTube Player API');
               } else {
                 setDetectionSource('Enter duration manually (e.g., 12m 30s)');
               }
@@ -173,9 +175,9 @@ export function SuggestVideoView({
     setIsSubmitting(true);
     try {
       const created = await submitVideoSuggestion({
+        spreadsheetId,
         classroomId,
         username: user.name,
-        userEmail: user.email,
         videoTitle: videoTitle.trim(),
         youtubeUrl: youtubeUrl.trim(),
         aiCategory,
@@ -212,12 +214,22 @@ export function SuggestVideoView({
       <div ref={hiddenProbeRef} className="sr-only" aria-hidden="true" />
 
       <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Suggest a Training Video</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Paste a YouTube link to auto-detect title and duration and compute 3x training credit.
-            Approved videos appear in the Training Player catalog.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Suggest a Training Video</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Both Staff and Supervisors can suggest videos. Approved videos appear in the
+              Training Player catalog for 3x credits.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setYoutubeUrl(EXAMPLE_VIDEO_URL)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Load Example Video</span>
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">

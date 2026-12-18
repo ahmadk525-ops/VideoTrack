@@ -2,6 +2,7 @@ export const TARGET_TRAINING_HOURS = 160;
 export const TARGET_TRAINING_SECONDS = TARGET_TRAINING_HOURS * 3600; // 576,000 seconds
 export const CREDIT_MULTIPLIER = 3;
 export const COMPLETION_THRESHOLD = 0.9; // 90% active watch threshold
+export const EXAMPLE_VIDEO_URL = 'https://www.youtube.com/watch?v=SNHUPIaaOk0';
 
 export const AI_CATEGORIES = [
   'AI Hardware & Edge Devices',
@@ -17,11 +18,23 @@ export type UserRole = 'supervisor' | 'staff';
 
 export type SuggestionStatus = 'Pending' | 'Approved' | 'Rejected';
 
-export type StorageMode = 'local' | 'apps-script';
-
-export interface UserProfile {
+export interface GoogleUserProfile {
   email: string;
   name: string;
+  picture?: string;
+}
+
+export interface SupervisorWorkspaceRegistration {
+  supervisorEmail: string;
+  supervisorName: string;
+  spreadsheetId: string;
+  spreadsheetTitle: string;
+  spreadsheetUrl: string;
+  folderId: string;
+  folderUrl: string;
+  codeGsFileId: string;
+  codeGsUrl: string;
+  createdAt: string;
 }
 
 export interface SupervisorRecord {
@@ -65,6 +78,19 @@ export interface VideoSuggestion {
   reviewedAt: string;
 }
 
+export interface VideoNoteRecord {
+  noteId: string;
+  classroomId: string;
+  videoId: string;
+  videoTitle: string;
+  youtubeUrl: string;
+  driveFileId: string;
+  driveViewLink: string;
+  generatedBy: string;
+  generatedAt: string;
+  notesMarkdown: string;
+}
+
 export interface UserTrainingLogEntry {
   classroomId: string;
   username: string;
@@ -92,26 +118,20 @@ export interface StaffProgressSummary {
   logs: UserTrainingLogEntry[];
 }
 
-export interface LocalWorkspaceStore {
-  workspaceName: string;
-  supervisors: SupervisorRecord[];
-  classrooms: ClassroomRecord[];
-  members: MemberRecord[];
-  suggestions: VideoSuggestion[];
-  userLogs: Record<string, UserTrainingLogEntry[]>;
-}
-
 export interface WorkspaceBootstrapData {
-  storageMode: StorageMode;
-  workspaceName: string;
-  appsScriptUrl: string;
-  user: UserProfile;
+  spreadsheetId: string;
+  spreadsheetTitle: string;
+  spreadsheetUrl: string;
+  folderUrl?: string;
+  codeGsUrl?: string;
+  user: GoogleUserProfile;
   role: UserRole;
   activeClassroomId: string;
   supervisors: SupervisorRecord[];
   classrooms: ClassroomRecord[];
   members: MemberRecord[];
   suggestions: VideoSuggestion[];
+  notes: VideoNoteRecord[];
   staffProgress: StaffProgressSummary[];
   myLogs: UserTrainingLogEntry[];
 }

@@ -3,15 +3,18 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Code2,
   Cpu,
   Database,
   DollarSign,
+  Download,
   Eye,
-  FileSpreadsheet,
+  FileText,
   FolderCheck,
   Layers,
   Printer,
   ShieldCheck,
+  Sparkles,
   Target,
   Users,
   Workflow,
@@ -35,7 +38,7 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
           <div>
             <p className="text-xs font-medium text-indigo-600">Management Presentation View</p>
             <h2 className="text-base font-bold text-slate-900">
-              VIDEOTRACK Executive Proposal Infographic
+              VIDEOTRACK Executive Summary &amp; Architecture Infographic
             </h2>
           </div>
 
@@ -67,30 +70,30 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
           <div className="bg-slate-900 text-white px-6 sm:px-10 py-9 relative overflow-hidden">
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-8">
-                <p className="text-xs font-semibold tracking-wider text-indigo-300">
-                  VIDEOTRACK · ANNUAL AI UPSKILLING PROPOSAL
+                <p className="text-xs font-semibold tracking-wide text-indigo-300">
+                  VIDEOTRACK · Annual AI Upskilling Executive Brief
                 </p>
                 <h1 className="mt-2.5 text-2xl sm:text-4xl font-bold tracking-tight text-balance leading-[1.15]">
-                  Fulfilling the 160-Hour AI Training KPI at $0 Software &amp; Course Cost
+                  Fulfilling the 160-Hour AI Training KPI at $0 Course &amp; LMS Cost
                 </h1>
                 <p className="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-                  Replace expensive physical seminars and recurring LMS subscriptions with
-                  Supervisor-vetted free YouTube &amp; vendor talks—verified by active-watch
-                  tracking and auditable Google Sheets logs.
+                  Replace expensive physical workshops and recurring LMS licenses with
+                  Supervisor-vetted YouTube &amp; vendor talks—backed by automated Google Drive
+                  provisioning, 90% active-watch verification, 3x study credits, and AI study notes.
                 </p>
               </div>
 
               {/* Hero KPI Summary Box */}
               <div className="lg:col-span-4 rounded-2xl bg-slate-800/90 border border-slate-700 p-5 space-y-3">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-slate-300">Platform &amp; Course Cost</span>
+                  <span className="text-xs text-slate-300">Course &amp; LMS Cost</span>
                   <span className="font-mono text-2xl font-bold text-emerald-400 tabular-nums">
                     $0
                   </span>
                 </div>
                 <div className="h-px bg-slate-700" />
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-slate-300">Annual Staff KPI Target</span>
+                  <span className="text-xs text-slate-300">Annual Learner KPI Target</span>
                   <span className="font-mono text-xl font-bold text-white tabular-nums">
                     160h
                   </span>
@@ -132,7 +135,7 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                       <strong className="font-semibold text-red-700">High Disruption</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span>KPI Tracking</span>
+                      <span>KPI &amp; Notes</span>
                       <strong className="font-semibold text-slate-700">Manual Attendance</strong>
                     </div>
                   </div>
@@ -159,8 +162,8 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                       <strong className="font-semibold text-emerald-700">Low (Self-Paced)</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span>KPI Tracking</span>
-                      <strong className="font-semibold text-slate-700">Built-In LMS</strong>
+                      <span>KPI &amp; Notes</span>
+                      <strong className="font-semibold text-slate-700">Static Vendor Catalog</strong>
                     </div>
                   </div>
                   <div className="pt-2">
@@ -179,15 +182,15 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                   <div className="space-y-2 text-xs text-slate-700">
                     <div className="flex justify-between">
                       <span>Direct Cost</span>
-                      <strong className="font-mono font-bold text-emerald-700">$0 Free</strong>
+                      <strong className="font-mono font-bold text-emerald-700">$0 Courseware</strong>
                     </div>
                     <div className="flex justify-between">
                       <span>Project Impact</span>
                       <strong className="font-semibold text-emerald-700">Zero Disruption (Async)</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span>KPI Tracking</span>
-                      <strong className="font-semibold text-indigo-700">90% Active-Play + Sheets</strong>
+                      <span>KPI &amp; Notes</span>
+                      <strong className="font-semibold text-indigo-700">90% Play + Drive + AI Notes</strong>
                     </div>
                   </div>
                   <div className="pt-2">
@@ -195,7 +198,7 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                       <div className="h-full w-1/12 bg-emerald-600 rounded-full" />
                     </div>
                     <p className="mt-1 text-[11px] font-medium text-indigo-700">
-                      Lowest cost with verified measurement
+                      Lowest cost with verified Drive &amp; Sheets proof
                     </p>
                   </div>
                 </div>
@@ -246,7 +249,7 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                   <Target className="h-5 w-5 text-indigo-200 mx-auto" />
                   <p className="mt-2 font-mono text-xl font-bold tabular-nums">160h</p>
                   <p className="mt-1 text-xs text-indigo-100">
-                    Annual Staff Training KPI Fulfilled
+                    Annual KPI Fulfilled (Staff &amp; Supervisors)
                   </p>
                 </div>
               </div>
@@ -256,66 +259,74 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>
                     <strong className="text-slate-900">Tab-Visibility Lock:</strong> Watch timer
-                    stops immediately when paused, buffering, or switching browser tabs.
+                    pauses automatically on pause, buffering, or switching browser tabs.
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>
                     <strong className="text-slate-900">First-Time-Only Rule:</strong> Rewatching a
-                    completed video awards 0 additional credit.
+                    completed video shows Already Credited and awards 0 duplicate credit.
                   </span>
                 </div>
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong className="text-slate-900">9-Column Audit Log:</strong> Records exact
-                    timestamp, URL, duration, 3x credit, and running total per staff member.
+                    <strong className="text-slate-900">9-Column User Sheet Tabs:</strong> Records
+                    Classroom ID, learner, URL, category, duration, 3x credit, timestamp, and total.
                   </span>
                 </div>
               </div>
             </section>
 
-            {/* Section 3: 5-Step Operational Workflow */}
+            {/* Section 3: 6-Step Operational Workflow */}
             <section>
               <div className="flex items-baseline justify-between gap-4 mb-5">
                 <h2 className="text-lg font-bold text-slate-900">
-                  03. End-to-End Platform Workflow
+                  03. End-to-End Automated Drive, Classroom &amp; AI Notes Workflow
                 </h2>
-                <span className="text-xs text-slate-500">Supervisor Governance + Staff Autonomy</span>
+                <span className="text-xs text-slate-500">
+                  Self-Service Supervisor + Staff Parity
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[
                   {
                     step: '01',
-                    title: 'Classroom Gate',
-                    desc: 'Supervisor creates CLS-ID and registers staff emails.',
-                    icon: Users,
+                    title: 'Supervisor Registration & Code.gs',
+                    desc: 'Any Google user registers as Supervisor—auto-creating a Drive folder, structured Google Sheet, and custom Code.gs script in their Drive.',
+                    icon: Code2,
                   },
                   {
                     step: '02',
-                    title: 'Suggest Videos',
-                    desc: 'Staff paste free YouTube talks; duration auto-detects.',
-                    icon: Layers,
+                    title: 'Classroom ID & Staff Roster',
+                    desc: 'Supervisor generates a Classroom ID (CLS-YYYY-XXXX), registers staff Google emails, and shares automatic Sheet access.',
+                    icon: Users,
                   },
                   {
                     step: '03',
-                    title: 'Approval Queue',
-                    desc: 'Supervisor approves only relevant, high-value videos.',
-                    icon: ShieldCheck,
+                    title: 'Starter Video & Suggestions',
+                    desc: 'New classrooms auto-seed a Staff AI starter video (SNHUPIaaOk0); both Staff and Supervisors can suggest additional YouTube talks.',
+                    icon: Layers,
                   },
                   {
                     step: '04',
-                    title: 'Active Player',
-                    desc: '90% active-play timer verifies real watch completion.',
-                    icon: FolderCheck,
+                    title: 'Supervisor Approval Queue',
+                    desc: 'Supervisor reviews Pending submissions and approves only relevant material so both Staff and Supervisor can watch it.',
+                    icon: ShieldCheck,
                   },
                   {
                     step: '05',
-                    title: 'Sheets & KPI',
-                    desc: 'Logs to per-user tabs, CSV exports, and 160h dashboard.',
-                    icon: FileSpreadsheet,
+                    title: '90% Player & 3x Sheet Logging',
+                    desc: 'Active playback verification logs 3x credits once per video into each learner’s dedicated Google Sheet tab (Supervisor parity included).',
+                    icon: FolderCheck,
+                  },
+                  {
+                    step: '06',
+                    title: 'AI Video Notes in Drive',
+                    desc: 'Supervisor generates Gemini AI Markdown study notes once per video per classroom—saved to Supervisor Drive for Staff download.',
+                    icon: Sparkles,
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -340,11 +351,61 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
               </div>
             </section>
 
-            {/* Section 4: 5 Standardized AI Curriculum Categories */}
+            {/* Section 4: AI Study Notes & Google Drive Architecture */}
+            <section className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-6">
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-4">
+                <h2 className="text-lg font-bold text-slate-900">
+                  04. AI Study Notes &amp; Google Drive Governance
+                </h2>
+                <span className="text-xs font-medium text-indigo-700">
+                  Powered by Google Gemini + Drive API
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-slate-900">
+                    <Sparkles className="h-4 w-4 text-indigo-600" />
+                    <span>Supervisor-Controlled Cost</span>
+                  </div>
+                  <p className="leading-relaxed text-slate-600">
+                    Only Supervisors can trigger AI notes generation, strictly capped at{' '}
+                    <strong className="text-slate-900">once per video per classroom</strong> to
+                    eliminate duplicate runs.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-slate-900">
+                    <FileText className="h-4 w-4 text-emerald-600" />
+                    <span>Stored in Supervisor Drive</span>
+                  </div>
+                  <p className="leading-relaxed text-slate-600">
+                    Structured Markdown notes (summary, key takeaways, workplace applications, and
+                    review questions) are archived directly in the Supervisor&apos;s Google Drive
+                    and indexed in <span className="font-mono">_Notes</span>.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white border border-slate-200 p-4 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-slate-900">
+                    <Download className="h-4 w-4 text-slate-700" />
+                    <span>1-Click Staff Download</span>
+                  </div>
+                  <p className="leading-relaxed text-slate-600">
+                    All verified classroom Staff and Supervisors can read the formatted study guide
+                    alongside the video or download the <span className="font-mono">.md</span> file
+                    for offline review.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 5: 5 Standardized AI Curriculum Categories */}
             <section>
               <div className="flex items-baseline justify-between gap-4 mb-4">
                 <h2 className="text-lg font-bold text-slate-900">
-                  04. Five Standardized AI Training Tracks
+                  05. Five Standardized AI Training Tracks
                 </h2>
                 <span className="text-xs text-slate-500">Classified at Video Submission</span>
               </div>
@@ -371,7 +432,7 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
               </div>
             </section>
 
-            {/* Section 5: Advantages vs. Limitations Matrix */}
+            {/* Section 6: Advantages vs. Limitations Matrix */}
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-6 space-y-4">
                 <div className="flex items-center gap-2">
@@ -380,24 +441,28 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                 </div>
                 <ul className="space-y-3 text-xs text-slate-700 leading-relaxed">
                   <li>
-                    <strong className="text-slate-900">$0 Cost Footprint:</strong> No LMS license,
-                    no trainer fees, and $0 static hosting or free Google Sheets integration.
+                    <strong className="text-slate-900">$0 Course &amp; LMS Fees:</strong> Uses free
+                    vendor/YouTube AI talks and company Google Workspace accounts without third-party
+                    LMS seat subscriptions.
                   </li>
                   <li>
-                    <strong className="text-slate-900">Zero Project Delays:</strong> Staff learn
-                    asynchronously between sprints instead of blocking multi-day project schedules.
+                    <strong className="text-slate-900">Zero Setup Friction:</strong> Any Supervisor
+                    registers in one click—automatically creating their Drive folder, Sheet, and{' '}
+                    <span className="font-mono">Code.gs</span>.
                   </li>
                   <li>
-                    <strong className="text-slate-900">Quality &amp; Fraud Controls:</strong>{' '}
-                    Supervisor approval queue + 90% visible-tab active watch + 1x credit per video.
+                    <strong className="text-slate-900">Zero Project Delays:</strong> Staff and
+                    Supervisors learn asynchronously between sprints with no lost workshop days.
                   </li>
                   <li>
-                    <strong className="text-slate-900">Audit-Ready Reporting:</strong> 1-click CSV
-                    exports and per-user Google Sheet tabs with exact timestamps and totals.
+                    <strong className="text-slate-900">Audit-Ready Reporting:</strong> Per-user
+                    9-column Google Sheet tabs, live 160h progress bars, credit-reset controls, and
+                    1-click CSV exports.
                   </li>
                   <li>
-                    <strong className="text-slate-900">Scalable Curriculum:</strong> Staff propose
-                    current vendor talks, keeping training fresh as AI evolves.
+                    <strong className="text-slate-900">Higher Retention via AI Notes:</strong>{' '}
+                    Gemini-generated study guides turn passive video watching into reusable team
+                    documentation.
                   </li>
                 </ul>
               </div>
@@ -412,9 +477,10 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                 <ul className="space-y-3 text-xs text-slate-700 leading-relaxed">
                   <li>
                     <strong className="text-slate-900">Watch Time vs. Comprehension:</strong>{' '}
-                    Verifies active screen playback, not quiz mastery.{' '}
+                    Verifies active screen playback rather than formal exams.{' '}
                     <em className="text-slate-600">
-                      Mitigation: Pair with brief team summaries or Supervisor check-ins.
+                      Mitigation: Use the downloadable AI study notes&apos; self-check questions in
+                      team reviews.
                     </em>
                   </li>
                   <li>
@@ -425,24 +491,24 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                     </em>
                   </li>
                   <li>
-                    <strong className="text-slate-900">Multi-Device Sync Setup:</strong> Default
-                    browser mode saves locally unless synced.{' '}
+                    <strong className="text-slate-900">Google Account Requirement:</strong> Staff
+                    and Supervisors sign in with Google to authorize Drive &amp; Sheets logging.{' '}
                     <em className="text-slate-600">
-                      Mitigation: Enable the built-in free Google Apps Script (Code.gs) bridge once.
+                      Mitigation: Standardize on company Google Workspace or approved Gmail accounts.
                     </em>
                   </li>
                   <li>
                     <strong className="text-slate-900">3x Credit Policy Approval:</strong> Needs
-                    management sign-off that 1h watched = 3h KPI credit for practice &amp; notes.
+                    management sign-off that 1h watched = 3h KPI credit for practice &amp; review.
                   </li>
                 </ul>
               </div>
             </section>
 
-            {/* Section 6: 3-Step Rollout Plan */}
+            {/* Section 7: 3-Step Rollout Plan */}
             <section className="rounded-2xl border border-slate-200 bg-slate-900 text-white p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                <h2 className="text-base font-bold">05. Recommended 3-Step Rollout</h2>
+                <h2 className="text-base font-bold">06. Recommended 3-Step Rollout</h2>
                 <span className="text-xs text-indigo-300">Ready for immediate pilot</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -450,21 +516,21 @@ export function ProposalInfographic({ onClose }: ProposalInfographicProps) {
                   <p className="font-mono text-indigo-300 font-semibold">Step 1 · Policy</p>
                   <p className="mt-1.5 text-slate-200">
                     Approve the 3x multiplier rule (53.3h curated video = 160h KPI) and appoint
-                    team Supervisors.
+                    department Supervisors.
                   </p>
                 </div>
                 <div className="rounded-xl bg-slate-800/80 border border-slate-700 p-4">
                   <p className="font-mono text-indigo-300 font-semibold">Step 2 · Pilot</p>
                   <p className="mt-1.5 text-slate-200">
-                    Launch one pilot Classroom ID, link a free Google Sheet via Code.gs, and approve
-                    10–15 starter AI talks.
+                    Register one Supervisor (auto-creating Drive &amp; Code.gs), launch a Classroom
+                    ID, approve the starter video, and generate AI notes.
                   </p>
                 </div>
                 <div className="rounded-xl bg-slate-800/80 border border-slate-700 p-4">
                   <p className="font-mono text-indigo-300 font-semibold">Step 3 · Scale</p>
                   <p className="mt-1.5 text-slate-200">
-                    Onboard all departments and track 160-hour KPI attainment monthly via CSV &amp;
-                    progress dashboards.
+                    Onboard all teams and track 160-hour KPI attainment monthly via Google Sheets
+                    tabs and CSV exports.
                   </p>
                 </div>
               </div>

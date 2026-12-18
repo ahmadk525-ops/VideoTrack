@@ -21,6 +21,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { EmptyStateIllustration } from './Illustrations';
 
 interface StaffProgressViewProps {
+  spreadsheetId: string;
   role: UserRole;
   activeClassroomId: string;
   currentUserEmail: string;
@@ -30,6 +31,7 @@ interface StaffProgressViewProps {
 }
 
 export function StaffProgressView({
+  spreadsheetId,
   role,
   activeClassroomId,
   currentUserEmail,
@@ -53,7 +55,12 @@ export function StaffProgressView({
       if (role === 'staff' && activeClassroomId && s.classroomId !== activeClassroomId) {
         return false;
       }
-      if (role === 'supervisor' && classroomFilter !== 'ALL' && s.classroomId !== classroomFilter) {
+      if (
+        role === 'supervisor' &&
+        classroomFilter !== 'ALL' &&
+        s.classroomId !== classroomFilter &&
+        s.classroomId !== 'SUPERVISOR'
+      ) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -94,6 +101,7 @@ export function StaffProgressView({
     setBanner(null);
     try {
       const res = await resetStaffCredits({
+        spreadsheetId,
         username: resetTarget.username,
       });
       setBanner({
@@ -108,7 +116,7 @@ export function StaffProgressView({
     } catch (err: unknown) {
       setBanner({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Failed to reset staff credit time.',
+        message: err instanceof Error ? err.message : 'Failed to reset learner credit time.',
       });
     } finally {
       setIsResetting(false);
@@ -124,12 +132,12 @@ export function StaffProgressView({
             {TARGET_TRAINING_HOURS}h
           </p>
           <p className="mt-1 text-xs text-slate-500 font-mono tabular-nums">
-            {TARGET_TRAINING_SECONDS.toLocaleString()}s per member
+            {TARGET_TRAINING_SECONDS.toLocaleString()}s per learner
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Registered Staff</p>
+          <p className="text-xs font-medium text-slate-500">Tracked Learners</p>
           <p className="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">
             {aggregateStats.totalStaff}
           </p>
@@ -220,7 +228,7 @@ export function StaffProgressView({
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs">
           <EmptyStateIllustration />
           <h3 className="mt-4 text-base font-semibold text-slate-900">
-            No registered staff members match this view
+            No learners match this view
           </h3>
           <p className="mt-1 text-sm text-slate-500">
             Assign staff members to a classroom in the Classrooms tab to track their 160-hour
@@ -234,7 +242,7 @@ export function StaffProgressView({
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
                   <th className="py-3.5 px-5">Classroom ID</th>
-                  <th className="py-3.5 px-4">Staff Member</th>
+                  <th className="py-3.5 px-4">Learner</th>
                   <th className="py-3.5 px-4 text-right">Videos</th>
                   <th className="py-3.5 px-4 text-right">Total Credit Time</th>
                   <th className="py-3.5 px-4 min-w-[200px]">160h Goal Progress</th>
@@ -417,7 +425,7 @@ export function StaffProgressView({
 
       <ConfirmDialog
         open={Boolean(resetTarget)}
-        title="Reset Staff Credit Time?"
+        title="Reset Learner Credit Time?"
         description={
           resetTarget
             ? `This will reset ${resetTarget.username}'s total credited training time back to 0h 0m 0s and clear all completed video rows so they can re-watch and re-earn credits.`

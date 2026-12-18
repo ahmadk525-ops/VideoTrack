@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react';
-import { Menu, RefreshCw, X } from 'lucide-react';
-import type { UserProfile, UserRole, WorkspaceBootstrapData } from './types';
+import { useCallback, useEffect, useState } from 'react';
+import { ExternalLink, Menu, RefreshCw, X } from 'lucide-react';
+import type { UserRole, WorkspaceBootstrapData } from './types';
 import { fetchWorkspaceData, verifyRoleAndClassroom } from './lib/api';
-import { getSavedUserProfile, saveUserProfile } from './lib/storage';
+import { signOutGoogleWorkspace, subscribeAuthState } from './lib/auth';
 import { formatDurationHMS } from './utils/time';
 import { LoginGate } from './components/LoginGate';
 import { TrainingPlayerView } from './components/TrainingPlayerView';
@@ -15,14 +15,13 @@ import { ProposalInfographic } from './components/ProposalInfographic';
 type ActiveTab = 'player' | 'suggest' | 'progress' | 'queue' | 'classrooms' | 'infographic';
 
 export default function App() {
-  const [savedUser, setSavedUser] = useState<UserProfile | null>(() => getSavedUserProfile());
-  const [initialScriptUrl] = useState<string>(() => {
+  const [initialSheetFromQuery] = useState<string>(() => {
     if (typeof window === 'undefined') return '';
-    return new URLSearchParams(window.location.search).get('script') || '';
+    return new URLSearchParams(window.location.search).get('sheet') || '';
   });
 
   const [sessionGate, setSessionGate] = useState<{
-    user: UserProfile;
+    spreadsheetId: string;
     role: UserRole;
     classroomId: string;
   } | null>(null);
@@ -33,8 +32,17 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  useEffect(() => {
+    return subscribeAuthState((user) => {
+      if (!user) {
+        setSessionGate(null);
+        setWorkspace(null);
+      }
+    });
+  }, []);
+
   const loadWorkspace = useCallback(
-    async (gate: { user: UserProfile; role: UserRole; classroomId: string }) => {
+    async (gate: { spreadsheetId: string; role: UserRole; classroomId: string }) => {
       setIsLoadingWorkspace(true);
       setWorkspaceError(null);
       try {
@@ -50,15 +58,13 @@ export default function App() {
   );
 
   const handleEnterWorkspace = async (params: {
-    user: UserProfile;
+    spreadsheetId: string;
     role: UserRole;
     classroomId: string;
   }) => {
     const verified = await verifyRoleAndClassroom(params);
-    saveUserProfile(verified.user);
-    setSavedUser(verified.user);
     const gate = {
-      user: verified.user,
+      spreadsheetId: params.spreadsheetId,
       role: verified.role,
       classroomId: verified.activeClassroomId,
     };
@@ -83,7 +89,13 @@ export default function App() {
     await loadWorkspace(nextGate);
   };
 
-  const handleSignOut = () => {
+  const handleReturnToGate = () => {
+    setSessionGate(null);
+    setWorkspace(null);
+  };
+
+  const handleSignOut = async () => {
+    await signOutGoogleWorkspace();
     setSessionGate(null);
     setWorkspace(null);
   };
@@ -91,8 +103,7 @@ export default function App() {
   if (!sessionGate || !workspace) {
     return (
       <LoginGate
-        initialUser={savedUser}
-        initialScriptUrlFromQuery={initialScriptUrl}
+        initialSheetFromQuery={initialSheetFromQuery}
         onEnterWorkspace={handleEnterWorkspace}
       />
     );
@@ -212,12 +223,6 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-slate-500">
-              {workspace.storageMode === 'apps-script'
-                ? 'Google Sheets Bridge (Free)'
-                : 'Free Local Storage'}
-            </span>
-
             {workspace.role === 'supervisor' && workspace.classrooms.length > 0 && (
               <select
                 value={workspace.activeClassroomId}
@@ -233,6 +238,16 @@ export default function App() {
               </select>
             )}
 
+            <a
+              href={workspace.spreadsheetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 underline underline-offset-4 whitespace-nowrap"
+            >
+              <span>Google Sheet</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+
             <button
               type="button"
               onClick={() => setActiveTab('infographic')}
@@ -247,7 +262,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={handleReturnToGate}
               className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap cursor-pointer"
             >
               Switch Role / Classroom
@@ -276,11 +291,13 @@ export default function App() {
 
         {activeTab === 'player' && (
           <TrainingPlayerView
+            spreadsheetId={workspace.spreadsheetId}
             user={workspace.user}
             role={workspace.role}
             activeClassroomId={workspace.activeClassroomId}
             classrooms={workspace.classrooms}
             suggestions={workspace.suggestions}
+            notes={workspace.notes}
             myLogs={workspace.myLogs}
             onRefreshWorkspace={handleRefreshWorkspace}
             onNavigateSuggest={() => setActiveTab('suggest')}
@@ -289,6 +306,7 @@ export default function App() {
 
         {activeTab === 'suggest' && (
           <SuggestVideoView
+            spreadsheetId={workspace.spreadsheetId}
             user={workspace.user}
             role={workspace.role}
             activeClassroomId={workspace.activeClassroomId}
@@ -300,6 +318,7 @@ export default function App() {
 
         {activeTab === 'progress' && (
           <StaffProgressView
+            spreadsheetId={workspace.spreadsheetId}
             role={workspace.role}
             activeClassroomId={workspace.activeClassroomId}
             currentUserEmail={workspace.user.email}
@@ -311,7 +330,7 @@ export default function App() {
 
         {activeTab === 'queue' && workspace.role === 'supervisor' && (
           <ApprovalQueueView
-            reviewerEmail={workspace.user.email}
+            spreadsheetId={workspace.spreadsheetId}
             activeClassroomId={workspace.activeClassroomId}
             classrooms={workspace.classrooms}
             suggestions={workspace.suggestions}
@@ -321,9 +340,11 @@ export default function App() {
 
         {activeTab === 'classrooms' && workspace.role === 'supervisor' && (
           <ClassroomManagerView
+            spreadsheetId={workspace.spreadsheetId}
+            spreadsheetUrl={workspace.spreadsheetUrl}
+            folderUrl={workspace.folderUrl}
+            codeGsUrl={workspace.codeGsUrl}
             supervisorEmail={workspace.user.email}
-            storageMode={workspace.storageMode}
-            appsScriptUrl={workspace.appsScriptUrl}
             activeClassroomId={workspace.activeClassroomId}
             classrooms={workspace.classrooms}
             members={workspace.members}

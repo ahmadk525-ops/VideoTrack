@@ -2,23 +2,33 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Download,
+  ExternalLink,
   EyeOff,
+  FileText,
+  Loader2,
   Pause,
   Play,
   RotateCcw,
   Search,
+  Sparkles,
 } from 'lucide-react';
 import {
   AI_CATEGORIES,
   COMPLETION_THRESHOLD,
   CREDIT_MULTIPLIER,
   type ClassroomRecord,
-  type UserProfile,
+  type GoogleUserProfile,
   type UserRole,
   type UserTrainingLogEntry,
+  type VideoNoteRecord,
   type VideoSuggestion,
 } from '../types';
-import { logTrainingCompletion } from '../lib/api';
+import {
+  downloadVideoNotes,
+  generateVideoNotes,
+  logTrainingCompletion,
+} from '../lib/api';
 import { formatClockTimer, formatDurationHMS } from '../utils/time';
 import { EmptyStateIllustration } from './Illustrations';
 import { YouTubeThumbnail } from './YouTubeThumbnail';
@@ -89,12 +99,65 @@ export function loadYouTubeIframeApi(): Promise<void> {
   return ytApiLoadPromise;
 }
 
+function SafeMarkdownNotes({ markdown }: { markdown: string }) {
+  const lines = markdown.split(/\r?\n/);
+  return (
+    <div className="space-y-2 text-sm text-slate-700 leading-relaxed">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} className="h-1" />;
+        if (line.startsWith('### ')) {
+          return (
+            <h4 key={idx} className="pt-2 text-sm font-bold text-slate-900">
+              {line.slice(4)}
+            </h4>
+          );
+        }
+        if (line.startsWith('## ')) {
+          return (
+            <h3 key={idx} className="pt-3 text-base font-bold text-slate-900">
+              {line.slice(3)}
+            </h3>
+          );
+        }
+        if (line.startsWith('# ')) {
+          return (
+            <h2 key={idx} className="text-base font-bold text-indigo-950">
+              {line.slice(2)}
+            </h2>
+          );
+        }
+        if (line.startsWith('- ') || line.startsWith('* ')) {
+          return (
+            <div key={idx} className="flex gap-2 pl-2">
+              <span className="text-indigo-600 font-bold" aria-hidden="true">
+                •
+              </span>
+              <span>{line.slice(2)}</span>
+            </div>
+          );
+        }
+        if (/^\d+\.\s/.test(line)) {
+          return (
+            <p key={idx} className="pl-2 text-slate-800">
+              {line}
+            </p>
+          );
+        }
+        return <p key={idx}>{line}</p>;
+      })}
+    </div>
+  );
+}
+
 interface TrainingPlayerViewProps {
-  user: UserProfile;
+  spreadsheetId: string;
+  user: GoogleUserProfile;
   role: UserRole;
   activeClassroomId: string;
   classrooms: ClassroomRecord[];
   suggestions: VideoSuggestion[];
+  notes: VideoNoteRecord[];
   myLogs: UserTrainingLogEntry[];
   onRefreshWorkspace: () => Promise<void>;
   onNavigateSuggest: () => void;
@@ -110,11 +173,13 @@ type PlayerStatusLabel =
   | 'Already Credited — Replay';
 
 export function TrainingPlayerView({
+  spreadsheetId,
   user,
   role,
   activeClassroomId,
   classrooms,
   suggestions,
+  notes,
   myLogs,
   onRefreshWorkspace,
   onNavigateSuggest,
@@ -134,6 +199,13 @@ export function TrainingPlayerView({
   const [isLoggingCompletion, setIsLoggingCompletion] = useState(false);
   const [completionBanner, setCompletionBanner] = useState<{
     type: 'success' | 'replay' | 'error';
+    message: string;
+  } | null>(null);
+
+  const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
+  const [isDownloadingNotes, setIsDownloadingNotes] = useState(false);
+  const [notesBanner, setNotesBanner] = useState<{
+    type: 'success' | 'error';
     message: string;
   } | null>(null);
 
@@ -176,11 +248,24 @@ export function TrainingPlayerView({
     return approvedVideos.find((v) => v.requestId === selectedVideoId) || approvedVideos[0];
   }, [approvedVideos, selectedVideoId]);
 
+  const activeVideoNote = useMemo(() => {
+    if (!activeVideo) return null;
+    return (
+      notes.find(
+        (n) => n.classroomId === activeVideo.classroomId && n.videoId === activeVideo.videoId
+      ) || null
+    );
+  }, [notes, activeVideo]);
+
   const creditedVideoIds = useMemo(() => {
     return new Set(myLogs.map((l) => l.videoId).filter(Boolean));
   }, [myLogs]);
 
   const isAlreadyCredited = Boolean(activeVideo && creditedVideoIds.has(activeVideo.videoId));
+
+  useEffect(() => {
+    setNotesBanner(null);
+  }, [activeVideo?.requestId]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -296,6 +381,7 @@ export function TrainingPlayerView({
     setIsLoggingCompletion(true);
 
     logTrainingCompletion({
+      spreadsheetId,
       classroomId: activeVideo.classroomId,
       username: user.name,
       requestId: activeVideo.requestId,
@@ -312,7 +398,7 @@ export function TrainingPlayerView({
         } else {
           setCompletionBanner({
             type: 'success',
-            message: `90% watch threshold verified! Logged ${res.entry.trainingTimeFormatted} (3x credit) to ${user.name}'s training log. New total: ${res.totalCreditFormatted}.`,
+            message: `90% watch threshold verified! Logged ${res.entry.trainingTimeFormatted} (3x credit) to ${user.name}'s Google Sheet tab. New total: ${res.totalCreditFormatted}.`,
           });
         }
         await onRefreshWorkspace();
@@ -331,6 +417,7 @@ export function TrainingPlayerView({
         setIsLoggingCompletion(false);
       });
   }, [
+    spreadsheetId,
     activeVideo,
     isAlreadyCredited,
     activePlaySeconds,
@@ -339,6 +426,52 @@ export function TrainingPlayerView({
     effectiveDuration,
     onRefreshWorkspace,
   ]);
+
+  const handleGenerateNotes = async () => {
+    if (!activeVideo || role !== 'supervisor' || activeVideoNote) return;
+    setIsGeneratingNotes(true);
+    setNotesBanner(null);
+    try {
+      await generateVideoNotes({
+        spreadsheetId,
+        classroomId: activeVideo.classroomId,
+        requestId: activeVideo.requestId,
+      });
+      setNotesBanner({
+        type: 'success',
+        message: `AI study notes generated and saved to your Google Drive for Classroom ${activeVideo.classroomId}. Staff can now download them.`,
+      });
+      await onRefreshWorkspace();
+    } catch (err: unknown) {
+      setNotesBanner({
+        type: 'error',
+        message:
+          err instanceof Error ? err.message : 'Failed to generate AI notes for this video.',
+      });
+    } finally {
+      setIsGeneratingNotes(false);
+    }
+  };
+
+  const handleDownloadNotes = async () => {
+    if (!activeVideo || !activeVideoNote) return;
+    setIsDownloadingNotes(true);
+    setNotesBanner(null);
+    try {
+      await downloadVideoNotes({
+        spreadsheetId,
+        noteId: activeVideoNote.noteId,
+        fallbackTitle: activeVideo.videoTitle,
+      });
+    } catch (err: unknown) {
+      setNotesBanner({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Could not download study notes.',
+      });
+    } finally {
+      setIsDownloadingNotes(false);
+    }
+  };
 
   let statusLabel: PlayerStatusLabel = 'Ready to Play';
   if (isAlreadyCredited) {
@@ -423,8 +556,8 @@ export function TrainingPlayerView({
             No approved training videos yet
           </h3>
           <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto">
-            Videos suggested by staff or supervisors appear here once a Supervisor approves them in
-            the Approval Queue.
+            Videos suggested by Staff AI, staff members, or supervisors appear here once a
+            Supervisor approves them in the Approval Queue.
           </p>
           <button
             type="button"
@@ -436,124 +569,233 @@ export function TrainingPlayerView({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="aspect-video w-full bg-slate-950">
-              <div ref={playerMountRef} className="w-full h-full" />
+          <div className="lg:col-span-8 space-y-6">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="aspect-video w-full bg-slate-950">
+                <div ref={playerMountRef} className="w-full h-full" />
+              </div>
+
+              <div className="p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className="font-mono text-slate-700">{activeVideo.classroomId}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{activeVideo.aiCategory}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Suggested by {activeVideo.username}</span>
+                    </div>
+                    <h2 className="mt-1.5 text-xl font-bold text-slate-900 leading-snug">
+                      {activeVideo.videoTitle}
+                    </h2>
+                  </div>
+
+                  <div
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 ${
+                      isAlreadyCredited
+                        ? 'bg-slate-100 text-slate-700'
+                        : statusLabel === 'Tracking Active'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : statusLabel === 'Paused — Tab Hidden'
+                        ? 'bg-amber-50 text-amber-800'
+                        : statusLabel === 'Completed'
+                        ? 'bg-indigo-50 text-indigo-700'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {isAlreadyCredited ? (
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    ) : statusLabel === 'Tracking Active' ? (
+                      <Play className="h-3.5 w-3.5" />
+                    ) : statusLabel === 'Paused — Tab Hidden' ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : statusLabel === 'Completed' ? (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Pause className="h-3.5 w-3.5" />
+                    )}
+                    <span>{statusLabel}</span>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-slate-700">
+                      Active Watch Progress toward 90% Threshold
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                      {formatClockTimer(activePlaySeconds)} / {formatClockTimer(requiredSeconds)} (
+                      {isAlreadyCredited ? 'Already Credited' : `${watchPercent}%`})
+                    </span>
+                  </div>
+
+                  <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isAlreadyCredited
+                          ? 'bg-slate-400'
+                          : watchPercent >= 100
+                          ? 'bg-emerald-600'
+                          : 'bg-indigo-600'
+                      }`}
+                      style={{ width: `${isAlreadyCredited ? 100 : watchPercent}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-4 pt-2">
+                    <div>
+                      <p className="text-xs text-slate-500">Video Duration</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {formatDurationHMS(effectiveDuration)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">3x Credit Value</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-indigo-600 tabular-nums">
+                        {isAlreadyCredited ? '0h 0m 0s (Replay)' : formatDurationHMS(creditSeconds)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500">Required Active Watch</p>
+                      <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {formatDurationHMS(requiredSeconds)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {isLoggingCompletion && (
+                  <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800">
+                    Recording verified 3x training credit to Google Sheets...
+                  </div>
+                )}
+
+                {completionBanner && (
+                  <div
+                    className={`rounded-xl border px-4 py-3 text-sm ${
+                      completionBanner.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : completionBanner.type === 'replay'
+                        ? 'bg-slate-100 border-slate-200 text-slate-800'
+                        : 'bg-red-50 border-red-200 text-red-800'
+                    }`}
+                  >
+                    {completionBanner.message}
+                  </div>
+                )}
+
+                {activeVideo.notes && (
+                  <div className="border-t border-slate-100 pt-4 text-sm text-slate-600">
+                    <span className="font-medium text-slate-900">Notes: </span>
+                    {activeVideo.notes}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
+            {/* AI Video Notes Section Near the Video */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span className="font-mono text-slate-700">{activeVideo.classroomId}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeVideo.aiCategory}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Suggested by {activeVideo.username}</span>
-                  </div>
-                  <h2 className="mt-1.5 text-xl font-bold text-slate-900 leading-snug">
-                    {activeVideo.videoTitle}
-                  </h2>
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-indigo-600" />
+                    <span>AI Video Study Notes</span>
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {activeVideoNote
+                      ? `Generated once for Classroom ${activeVideo.classroomId} · Stored in Supervisor Google Drive`
+                      : `One-time AI notes per video per classroom (${activeVideo.classroomId}), stored in Supervisor Google Drive`}
+                  </p>
                 </div>
 
-                <div
-                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 ${
-                    isAlreadyCredited
-                      ? 'bg-slate-100 text-slate-700'
-                      : statusLabel === 'Tracking Active'
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : statusLabel === 'Paused — Tab Hidden'
-                      ? 'bg-amber-50 text-amber-800'
-                      : statusLabel === 'Completed'
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  {isAlreadyCredited ? (
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  ) : statusLabel === 'Tracking Active' ? (
-                    <Play className="h-3.5 w-3.5" />
-                  ) : statusLabel === 'Paused — Tab Hidden' ? (
-                    <EyeOff className="h-3.5 w-3.5" />
-                  ) : statusLabel === 'Completed' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  ) : (
-                    <Pause className="h-3.5 w-3.5" />
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {role === 'supervisor' && !activeVideoNote && (
+                    <button
+                      type="button"
+                      onClick={handleGenerateNotes}
+                      disabled={isGeneratingNotes}
+                      className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      {isGeneratingNotes ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {isGeneratingNotes ? 'Generating AI Notes...' : 'Generate AI Notes'}
+                      </span>
+                    </button>
                   )}
-                  <span>{statusLabel}</span>
+
+                  {activeVideoNote && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleDownloadNotes}
+                        disabled={isDownloadingNotes}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>
+                          {isDownloadingNotes ? 'Downloading...' : 'Download Notes (.md)'}
+                        </span>
+                      </button>
+
+                      {activeVideoNote.driveViewLink && (
+                        <a
+                          href={activeVideoNote.driveViewLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                        >
+                          <span>Open in Drive</span>
+                          <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                        </a>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-slate-700">
-                    Active Watch Progress toward 90% Threshold
-                  </span>
-                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                    {formatClockTimer(activePlaySeconds)} / {formatClockTimer(requiredSeconds)} (
-                    {isAlreadyCredited ? 'Already Credited' : `${watchPercent}%`})
-                  </span>
-                </div>
-
-                <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      isAlreadyCredited
-                        ? 'bg-slate-400'
-                        : watchPercent >= 100
-                        ? 'bg-emerald-600'
-                        : 'bg-indigo-600'
-                    }`}
-                    style={{ width: `${isAlreadyCredited ? 100 : watchPercent}%` }}
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-4 pt-2">
-                  <div>
-                    <p className="text-xs text-slate-500">Video Duration</p>
-                    <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                      {formatDurationHMS(effectiveDuration)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">3x Credit Value</p>
-                    <p className="mt-0.5 font-mono text-sm font-semibold text-indigo-600 tabular-nums">
-                      {isAlreadyCredited ? '0h 0m 0s (Replay)' : formatDurationHMS(creditSeconds)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Required Active Watch</p>
-                    <p className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                      {formatDurationHMS(requiredSeconds)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {isLoggingCompletion && (
-                <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800">
-                  Recording verified 3x training credit...
-                </div>
-              )}
-
-              {completionBanner && (
+              {notesBanner && (
                 <div
                   className={`rounded-xl border px-4 py-3 text-sm ${
-                    completionBanner.type === 'success'
+                    notesBanner.type === 'success'
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                      : completionBanner.type === 'replay'
-                      ? 'bg-slate-100 border-slate-200 text-slate-800'
                       : 'bg-red-50 border-red-200 text-red-800'
                   }`}
                 >
-                  {completionBanner.message}
+                  {notesBanner.message}
                 </div>
               )}
 
-              {activeVideo.notes && (
-                <div className="border-t border-slate-100 pt-4 text-sm text-slate-600">
-                  <span className="font-medium text-slate-900">Notes: </span>
-                  {activeVideo.notes}
+              {activeVideoNote ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 pb-2 border-b border-slate-200/80">
+                    <span className="font-mono text-slate-700">{activeVideoNote.noteId}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>By {activeVideoNote.generatedBy}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">{activeVideoNote.generatedAt}</span>
+                  </div>
+                  <SafeMarkdownNotes markdown={activeVideoNote.notesMarkdown} />
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-5 text-sm text-slate-600">
+                  {role === 'supervisor' ? (
+                    <span>
+                      Click <strong className="text-slate-900">Generate AI Notes</strong> to create
+                      structured study notes for this video. Notes are generated once per video for
+                      Classroom <span className="font-mono">{activeVideo.classroomId}</span>, saved
+                      into your Google Drive, and made downloadable for all classroom staff.
+                    </span>
+                  ) : (
+                    <span>
+                      No AI study notes have been generated for this video in Classroom{' '}
+                      <span className="font-mono">{activeVideo.classroomId}</span> yet. Once your
+                      Supervisor generates notes, you can download them right here.
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -571,6 +813,9 @@ export function TrainingPlayerView({
               {approvedVideos.map((video) => {
                 const isSelected = video.requestId === activeVideo.requestId;
                 const credited = creditedVideoIds.has(video.videoId);
+                const hasNote = notes.some(
+                  (n) => n.classroomId === video.classroomId && n.videoId === video.videoId
+                );
                 return (
                   <button
                     key={video.requestId}
@@ -598,7 +843,7 @@ export function TrainingPlayerView({
                           +{formatDurationHMS(video.creditSeconds)}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-[11px]">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
                         {credited ? (
                           <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
                             <CheckCircle2 className="h-3 w-3" />
@@ -608,6 +853,12 @@ export function TrainingPlayerView({
                           <span className="inline-flex items-center gap-1 text-slate-500">
                             <Clock className="h-3 w-3" />
                             {video.aiCategory.replace('AI ', '')}
+                          </span>
+                        )}
+                        {hasNote && (
+                          <span className="inline-flex items-center gap-1 font-medium text-indigo-600">
+                            <FileText className="h-3 w-3" />
+                            Notes
                           </span>
                         )}
                       </div>

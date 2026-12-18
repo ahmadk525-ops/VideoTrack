@@ -3,34 +3,23 @@ import {
   Check,
   Code2,
   Copy,
-  Download,
+  ExternalLink,
   FileSpreadsheet,
+  FolderOpen,
   FolderPlus,
   ShieldPlus,
-  Upload,
   UserPlus,
 } from 'lucide-react';
-import type {
-  ClassroomRecord,
-  MemberRecord,
-  StorageMode,
-  SupervisorRecord,
-} from '../types';
-import {
-  addClassroomMember,
-  addSupervisor,
-  connectAppsScriptBridge,
-  createClassroom,
-  disconnectAppsScriptBridge,
-  exportWorkspaceJsonBundle,
-  importWorkspaceJsonBundle,
-} from '../lib/api';
-import { FREE_APPS_SCRIPT_CODE } from '../lib/appsScriptTemplate';
+import type { ClassroomRecord, MemberRecord, SupervisorRecord } from '../types';
+import { addClassroomMember, addSupervisor, createClassroom } from '../lib/api';
+import { buildAppsScriptCodeGs } from '../lib/appsScriptTemplate';
 
 interface ClassroomManagerViewProps {
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  folderUrl?: string;
+  codeGsUrl?: string;
   supervisorEmail: string;
-  storageMode: StorageMode;
-  appsScriptUrl: string;
   activeClassroomId: string;
   classrooms: ClassroomRecord[];
   members: MemberRecord[];
@@ -40,9 +29,11 @@ interface ClassroomManagerViewProps {
 }
 
 export function ClassroomManagerView({
+  spreadsheetId,
+  spreadsheetUrl,
+  folderUrl,
+  codeGsUrl,
   supervisorEmail,
-  storageMode,
-  appsScriptUrl,
   activeClassroomId,
   classrooms,
   members,
@@ -65,14 +56,13 @@ export function ClassroomManagerView({
   const [supName, setSupName] = useState('');
   const [isAddingSup, setIsAddingSup] = useState(false);
 
-  const [scriptUrlInput, setScriptUrlInput] = useState(appsScriptUrl);
-  const [isConnectingScript, setIsConnectingScript] = useState(false);
   const [showScriptCode, setShowScriptCode] = useState(false);
-
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
+
+  const customCodeGs = buildAppsScriptCodeGs(spreadsheetId, supervisorEmail);
 
   const handleCopy = async (text: string, key: string) => {
     try {
@@ -80,7 +70,7 @@ export function ClassroomManagerView({
       setCopiedId(key);
       window.setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      // Ignore clipboard error
+      // Ignore clipboard failure
     }
   };
 
@@ -91,7 +81,7 @@ export function ClassroomManagerView({
     setFeedback(null);
     try {
       const created = await createClassroom({
-        supervisorEmail,
+        spreadsheetId,
         classroomName: classroomName.trim(),
         notes: classroomNotes.trim(),
       });
@@ -101,7 +91,7 @@ export function ClassroomManagerView({
       onSelectClassroom(created.classroomId);
       setFeedback({
         type: 'success',
-        message: `Created classroom "${created.classroomName}" with Classroom ID ${created.classroomId}.`,
+        message: `Created Classroom ${created.classroomId} ("${created.classroomName}") and queued Staff AI's example video (SNHUPIaaOk0) in Approval Queue.`,
       });
       await onRefreshWorkspace();
     } catch (err: unknown) {
@@ -122,7 +112,7 @@ export function ClassroomManagerView({
     setFeedback(null);
     try {
       const added = await addClassroomMember({
-        addedBy: supervisorEmail,
+        spreadsheetId,
         classroomId: targetCls,
         username: memberUsername.trim(),
         email: memberEmail.trim(),
@@ -131,13 +121,13 @@ export function ClassroomManagerView({
       setMemberEmail('');
       setFeedback({
         type: 'success',
-        message: `Assigned ${added.username} (${added.email}) to Classroom ${added.classroomId}.`,
+        message: `Registered ${added.username} (${added.email}) into Classroom ${added.classroomId} and shared Sheet access.`,
       });
       await onRefreshWorkspace();
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Could not assign staff member.',
+        message: err instanceof Error ? err.message : 'Could not register staff member.',
       });
     } finally {
       setIsAddingMember(false);
@@ -151,7 +141,7 @@ export function ClassroomManagerView({
     setFeedback(null);
     try {
       const added = await addSupervisor({
-        addedBy: supervisorEmail,
+        spreadsheetId,
         email: supEmail.trim(),
         name: supName.trim(),
       });
@@ -159,103 +149,38 @@ export function ClassroomManagerView({
       setSupName('');
       setFeedback({
         type: 'success',
-        message: `Added ${added.email} to Supervisors.`,
+        message: `Added ${added.email} to _Supervisors.`,
       });
       await onRefreshWorkspace();
     } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Could not add supervisor.',
+        message: err instanceof Error ? err.message : 'Could not add co-supervisor.',
       });
     } finally {
       setIsAddingSup(false);
     }
   };
 
-  const handleConnectScript = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsConnectingScript(true);
-    setFeedback(null);
-    try {
-      const res = await connectAppsScriptBridge(scriptUrlInput);
-      setFeedback({
-        type: 'success',
-        message: `Connected to free Google Sheets Web App (${res.workspaceName}).`,
-      });
-      await onRefreshWorkspace();
-    } catch (err: unknown) {
-      setFeedback({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Could not connect Apps Script Web App.',
-      });
-    } finally {
-      setIsConnectingScript(false);
-    }
-  };
-
-  const handleDisconnectScript = async () => {
-    disconnectAppsScriptBridge();
-    setScriptUrlInput('');
-    setFeedback({
-      type: 'success',
-      message: 'Switched back to Free Browser Storage mode.',
-    });
-    await onRefreshWorkspace();
-  };
-
-  const handleExportJson = () => {
-    const json = exportWorkspaceJsonBundle();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'videotrack_workspace_backup.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      try {
-        importWorkspaceJsonBundle(String(reader.result || ''));
-        setFeedback({ type: 'success', message: 'Imported VIDEOTRACK workspace backup.' });
-        await onRefreshWorkspace();
-      } catch (err: unknown) {
-        setFeedback({
-          type: 'error',
-          message: err instanceof Error ? err.message : 'Invalid backup file.',
-        });
-      }
-    };
-    reader.readAsText(file);
-  };
-
   const inviteUrl =
     typeof window !== 'undefined'
-      ? appsScriptUrl
-        ? `${window.location.origin}/?script=${encodeURIComponent(appsScriptUrl)}`
-        : window.location.origin
+      ? `${window.location.origin}/?sheet=${encodeURIComponent(spreadsheetId)}`
       : '';
 
   return (
     <div className="space-y-6">
-      {/* Free Google Sheets Bridge & Backup Card */}
+      {/* Supervisor Google Drive, Sheet & Code.gs Summary */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-              <span>Free Google Sheets Sync &amp; Workspace Backup ($0)</span>
+              <span>Supervisor Google Drive Workspace &amp; Code.gs</span>
             </h2>
             <p className="mt-1 text-sm text-slate-600 max-w-2xl">
-              VIDEOTRACK runs 100% free in your browser. To sync multi-user tabs directly into a
-              real Google Sheet without paid Cloud Run or OAuth billing, paste a free Google Apps
-              Script Web App URL below.
+              Your Google Sheet, dedicated Drive folder, and automated{' '}
+              <span className="font-mono text-slate-800">Code.gs</span> Apps Script are provisioned
+              in your Google Drive. Share the invite link and Classroom ID with your staff.
             </p>
           </div>
 
@@ -263,86 +188,87 @@ export function ClassroomManagerView({
             <button
               type="button"
               onClick={() => handleCopy(inviteUrl, 'invite')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
             >
               {copiedId === 'invite' ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3.5 w-3.5" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              <span>{copiedId === 'invite' ? 'Copied Invite Link' : 'Copy Invite Link'}</span>
+              <span>{copiedId === 'invite' ? 'Copied Invite Link' : 'Copy Staff Invite Link'}</span>
             </button>
+
+            {folderUrl && (
+              <a
+                href={folderUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Drive Folder</span>
+                <ExternalLink className="h-3 w-3 text-slate-400" />
+              </a>
+            )}
+
+            <a
+              href={spreadsheetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Open Google Sheet</span>
+              <ExternalLink className="h-3 w-3 text-slate-400" />
+            </a>
+
+            {codeGsUrl && (
+              <a
+                href={codeGsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              >
+                <Code2 className="h-3.5 w-3.5 text-slate-700" />
+                <span>Code.gs in Drive</span>
+                <ExternalLink className="h-3 w-3 text-slate-400" />
+              </a>
+            )}
 
             <button
               type="button"
-              onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+              onClick={() => setShowScriptCode((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span>Backup JSON</span>
+              <Code2 className="h-3.5 w-3.5" />
+              <span>{showScriptCode ? 'Hide Code.gs' : 'Inspect Code.gs'}</span>
             </button>
-
-            <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap">
-              <Upload className="h-3.5 w-3.5" />
-              <span>Restore JSON</span>
-              <input type="file" accept="application/json" onChange={handleImportJson} className="hidden" />
-            </label>
           </div>
         </div>
-
-        <form onSubmit={handleConnectScript} className="flex flex-col sm:flex-row gap-3 pt-2">
-          <input
-            type="url"
-            value={scriptUrlInput}
-            onChange={(e) => setScriptUrlInput(e.target.value)}
-            placeholder="https://script.google.com/macros/s/.../exec (Free Google Apps Script Web App URL)"
-            className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-mono text-slate-900 focus:border-indigo-600 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={isConnectingScript}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
-          >
-            {isConnectingScript ? 'Connecting...' : 'Connect Free Sheet URL'}
-          </button>
-          {storageMode === 'apps-script' && (
-            <button
-              type="button"
-              onClick={handleDisconnectScript}
-              className="rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer whitespace-nowrap"
-            >
-              Disconnect
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowScriptCode((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            <span>{showScriptCode ? 'Hide Code.gs' : 'Get Free Code.gs'}</span>
-          </button>
-        </form>
 
         {showScriptCode && (
           <div className="rounded-xl border border-slate-200 bg-slate-950 text-slate-100 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-300">
-                Open a free Google Sheet → <strong className="text-white">Extensions → Apps Script</strong>{' '}
-                → paste into <span className="font-mono text-indigo-300">Code.gs</span> →{' '}
-                <strong className="text-white">Deploy → Web app</strong> (Anyone).
+                Pre-configured <span className="font-mono text-indigo-300">Code.gs</span> stored in
+                your Google Drive for Spreadsheet ID{' '}
+                <span className="font-mono text-white">{spreadsheetId}</span>.
               </p>
               <button
                 type="button"
-                onClick={() => handleCopy(FREE_APPS_SCRIPT_CODE, 'codegs')}
+                onClick={() => handleCopy(customCodeGs, 'codegs')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
               >
-                {copiedId === 'codegs' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedId === 'codegs' ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
                 <span>{copiedId === 'codegs' ? 'Copied Code.gs' : 'Copy Code.gs'}</span>
               </button>
             </div>
             <pre className="max-h-64 overflow-auto text-[11px] font-mono leading-relaxed text-slate-200">
-              {FREE_APPS_SCRIPT_CODE}
+              {customCodeGs}
             </pre>
           </div>
         )}
@@ -367,6 +293,12 @@ export function ClassroomManagerView({
             <FolderPlus className="h-5 w-5 text-indigo-600" />
             <h3 className="text-base font-bold text-slate-900">Create New Classroom</h3>
           </div>
+
+          <p className="text-xs text-slate-500 leading-relaxed">
+            Creating a classroom generates a unique Classroom ID and automatically adds the Staff AI
+            example video (<span className="font-mono">SNHUPIaaOk0</span>) to the Approval Queue so
+            you can approve it for yourself and your staff.
+          </p>
 
           <form onSubmit={handleCreateClassroom} className="space-y-4">
             <div>
@@ -488,7 +420,7 @@ export function ClassroomManagerView({
             <div className="flex items-center gap-2.5">
               <UserPlus className="h-5 w-5 text-emerald-600" />
               <h3 className="text-base font-bold text-slate-900">
-                Assign Staff Member to Classroom
+                Register Staff Member to Classroom
               </h3>
             </div>
 
@@ -529,14 +461,14 @@ export function ClassroomManagerView({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Email Address
+                    Google Account Email
                   </label>
                   <input
                     type="email"
                     required
                     value={memberEmail}
                     onChange={(e) => setMemberEmail(e.target.value)}
-                    placeholder="alex@company.com"
+                    placeholder="alex@gmail.com"
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-mono text-slate-900 focus:border-indigo-600 focus:outline-none"
                   />
                 </div>
